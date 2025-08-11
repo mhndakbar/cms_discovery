@@ -92,9 +92,6 @@ func validateShow(show *domain.Show) error {
 	if show.Duration <= 0 {
 		return ErrValidation
 	}
-	if show.CategoryID == 0 {
-		return ErrValidation
-	}
 	return nil
 }
 

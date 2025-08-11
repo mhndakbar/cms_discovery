@@ -22,7 +22,7 @@ func (r *showRepository) Create(ctx context.Context, show *domain.Show) (int64, 
 		Type:        db.ShowType(show.Type),
 		Title:       show.Title,
 		Description: show.Description,
-		CategoryID:  show.CategoryID,
+		Category:    sql.NullString{String: show.Category, Valid: show.Category != ""},
 		Language:    show.Language,
 		Duration:    int32(show.Duration.Seconds()),
 		PublishDate: sql.NullTime{Time: *show.PublishDate, Valid: show.PublishDate != nil},
@@ -41,7 +41,7 @@ func (r *showRepository) Update(ctx context.Context, show *domain.Show) error {
 		Type:        db.ShowType(show.Type),
 		Title:       show.Title,
 		Description: show.Description,
-		CategoryID:  show.CategoryID,
+		Category:    sql.NullString{String: show.Category, Valid: show.Category != ""},
 		Language:    show.Language,
 		Duration:    int32(show.Duration.Seconds()),
 		PublishDate: sql.NullTime{Time: *show.PublishDate, Valid: show.PublishDate != nil},
@@ -61,7 +61,7 @@ func (r *showRepository) GetByID(ctx context.Context, id int64) (*domain.Show, e
 		Type:        domain.ShowType(row.Type),
 		Title:       row.Title,
 		Description: row.Description,
-		CategoryID:  row.CategoryID,
+		Category:    row.Category.String,
 		Language:    row.Language,
 		Duration:    time.Duration(row.Duration) * time.Second,
 		PublishDate: &row.PublishDate.Time,
@@ -76,11 +76,11 @@ func (r *showRepository) List(ctx context.Context, filter domain.ShowFilter, pag
 	var rows []db.Show
 	var err error
 
-	if filter.CategoryID != nil {
-		rows, err = r.q.ListShowsByCategoryID(ctx, db.ListShowsByCategoryIDParams{
-			Limit:      int32(page.Limit),
-			Offset:     int32(page.Offset),
-			CategoryID: *filter.CategoryID,
+	if filter.Category != nil {
+		rows, err = r.q.ListShowsByCategory(ctx, db.ListShowsByCategoryParams{
+			Limit:    int32(page.Limit),
+			Offset:   int32(page.Offset),
+			Category: sql.NullString{String: *filter.Category, Valid: true},
 		})
 	} else {
 		rows, err = r.q.ListShows(ctx, db.ListShowsParams{
@@ -99,7 +99,7 @@ func (r *showRepository) List(ctx context.Context, filter domain.ShowFilter, pag
 			Type:        domain.ShowType(row.Type),
 			Title:       row.Title,
 			Description: row.Description,
-			CategoryID:  row.CategoryID,
+			Category:    row.Category.String,
 			Language:    row.Language,
 			Duration:    time.Duration(row.Duration) * time.Second,
 			PublishDate: &row.PublishDate.Time,

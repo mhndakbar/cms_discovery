@@ -8,12 +8,16 @@ type RegisterUserRequest struct {
 	Role     string `json:"role"`
 }
 
+type RegisterUserResponse struct {
+	UserID int64 `json:"user_id"`
+}
+
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
-type AuthResponse struct {
+type LoginResponse struct {
 	Token string `json:"token"`
 }
 

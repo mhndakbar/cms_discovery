@@ -5,7 +5,7 @@ CREATE TABLE shows (
   type show_type NOT NULL,
   title VARCHAR(255) NOT NULL,
   description TEXT NOT NULL,
-  category_id BIGINT NOT NULL REFERENCES categories(id),
+  category VARCHAR(255),
   language VARCHAR(255) NOT NULL,
   duration INT NOT NULL,
   publish_date TIMESTAMP,

@@ -61,7 +61,7 @@ func TestShowService_CreateShow(t *testing.T) {
 				Type:        domain.ShowTypePodcast,
 				MediaURL:    "https://example.com/podcast.mp3",
 				Duration:    30 * time.Minute,
-				CategoryID:  1,
+				Category:    "category",
 				Description: "A test podcast",
 			},
 			setupMocks: func(repo *MockShowRepository) {
@@ -79,7 +79,7 @@ func TestShowService_CreateShow(t *testing.T) {
 				Type:        domain.ShowTypeDocumentary,
 				MediaURL:    "https://example.com/doc.mp4",
 				Duration:    60 * time.Minute,
-				CategoryID:  2,
+				Category:    "category",
 				Description: "A test documentary",
 			},
 			setupMocks: func(repo *MockShowRepository) {
@@ -100,11 +100,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "empty title",
 			show: &domain.Show{
-				Title:      "",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/podcast.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				Title:    "",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/podcast.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -113,11 +113,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "whitespace title",
 			show: &domain.Show{
-				Title:      "   ",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/podcast.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				Title:    "   ",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/podcast.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -126,11 +126,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "invalid show type",
 			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       "invalid_type",
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				Title:    "Test Show",
+				Type:     "invalid_type",
+				MediaURL: "https://example.com/show.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -139,11 +139,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "empty media URL",
 			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -152,11 +152,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "zero duration",
 			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   0,
-				CategoryID: 1,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/show.mp3",
+				Duration: 0,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -165,24 +165,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "negative duration",
 			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   -5 * time.Minute,
-				CategoryID: 1,
-			},
-			setupMocks:    func(repo *MockShowRepository) {},
-			expectedID:    0,
-			expectedError: "validation error",
-		},
-		{
-			name: "zero category ID",
-			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 0,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/show.mp3",
+				Duration: -5 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedID:    0,
@@ -191,11 +178,11 @@ func TestShowService_CreateShow(t *testing.T) {
 		{
 			name: "repository create error",
 			show: &domain.Show{
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/show.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks: func(repo *MockShowRepository) {
 				repo.On("Create", mock.Anything, mock.Anything).Return(int64(0), errors.New("database error"))
@@ -240,12 +227,12 @@ func TestShowService_UpdateShow(t *testing.T) {
 		{
 			name: "successful show update",
 			show: &domain.Show{
-				ID:         1,
-				Title:      "Updated Podcast",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/updated.mp3",
-				Duration:   45 * time.Minute,
-				CategoryID: 1,
+				ID:       1,
+				Title:    "Updated Podcast",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/updated.mp3",
+				Duration: 45 * time.Minute,
+				Category: "category",
 			},
 			setupMocks: func(repo *MockShowRepository) {
 				repo.On("Update", mock.Anything, mock.MatchedBy(func(s *domain.Show) bool {
@@ -257,12 +244,12 @@ func TestShowService_UpdateShow(t *testing.T) {
 		{
 			name: "zero show ID",
 			show: &domain.Show{
-				ID:         0,
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				ID:       0,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/show.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks:    func(repo *MockShowRepository) {},
 			expectedError: "show id is required",
@@ -270,12 +257,12 @@ func TestShowService_UpdateShow(t *testing.T) {
 		{
 			name: "repository update error",
 			show: &domain.Show{
-				ID:         1,
-				Title:      "Test Show",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/show.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				ID:       1,
+				Title:    "Test Show",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/show.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			setupMocks: func(repo *MockShowRepository) {
 				repo.On("Update", mock.Anything, mock.Anything).Return(errors.New("update failed"))
@@ -319,22 +306,22 @@ func TestShowService_GetShow(t *testing.T) {
 			showID: 1,
 			setupMocks: func(repo *MockShowRepository) {
 				show := &domain.Show{
-					ID:         1,
-					Title:      "Test Podcast",
-					Type:       domain.ShowTypePodcast,
-					MediaURL:   "https://example.com/podcast.mp3",
-					Duration:   30 * time.Minute,
-					CategoryID: 1,
+					ID:       1,
+					Title:    "Test Podcast",
+					Type:     domain.ShowTypePodcast,
+					MediaURL: "https://example.com/podcast.mp3",
+					Duration: 30 * time.Minute,
+					Category: "category",
 				}
 				repo.On("GetByID", mock.Anything, int64(1)).Return(show, nil)
 			},
 			expectedShow: &domain.Show{
-				ID:         1,
-				Title:      "Test Podcast",
-				Type:       domain.ShowTypePodcast,
-				MediaURL:   "https://example.com/podcast.mp3",
-				Duration:   30 * time.Minute,
-				CategoryID: 1,
+				ID:       1,
+				Title:    "Test Podcast",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/podcast.mp3",
+				Duration: 30 * time.Minute,
+				Category: "category",
 			},
 			expectedError: "",
 		},
@@ -409,24 +396,24 @@ func TestShowService_ListShows(t *testing.T) {
 			setupMocks: func(repo *MockShowRepository) {
 				shows := []domain.Show{
 					{
-						ID:         1,
-						Title:      "Test Podcast",
-						Type:       domain.ShowTypePodcast,
-						MediaURL:   "https://example.com/podcast.mp3",
-						Duration:   30 * time.Minute,
-						CategoryID: 1,
+						ID:       1,
+						Title:    "Test Podcast",
+						Type:     domain.ShowTypePodcast,
+						MediaURL: "https://example.com/podcast.mp3",
+						Duration: 30 * time.Minute,
+						Category: "category",
 					},
 				}
 				repo.On("List", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
 			},
 			expectedShows: []domain.Show{
 				{
-					ID:         1,
-					Title:      "Test Podcast",
-					Type:       domain.ShowTypePodcast,
-					MediaURL:   "https://example.com/podcast.mp3",
-					Duration:   30 * time.Minute,
-					CategoryID: 1,
+					ID:       1,
+					Title:    "Test Podcast",
+					Type:     domain.ShowTypePodcast,
+					MediaURL: "https://example.com/podcast.mp3",
+					Duration: 30 * time.Minute,
+					Category: "category",
 				},
 			},
 			expectedError: "",

@@ -11,16 +11,16 @@ import (
 )
 
 const createShow = `-- name: CreateShow :one
-INSERT INTO shows (type, title, description, category_id, language, duration, publish_date, media_url, source)
+INSERT INTO shows (type, title, description, category, language, duration, publish_date, media_url, source)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, type, title, description, category_id, language, duration, publish_date, media_url, source, created_at, updated_at
+RETURNING id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at
 `
 
 type CreateShowParams struct {
 	Type        ShowType
 	Title       string
 	Description string
-	CategoryID  int64
+	Category    sql.NullString
 	Language    string
 	Duration    int32
 	PublishDate sql.NullTime
@@ -33,7 +33,7 @@ func (q *Queries) CreateShow(ctx context.Context, arg CreateShowParams) (Show, e
 		arg.Type,
 		arg.Title,
 		arg.Description,
-		arg.CategoryID,
+		arg.Category,
 		arg.Language,
 		arg.Duration,
 		arg.PublishDate,
@@ -46,7 +46,7 @@ func (q *Queries) CreateShow(ctx context.Context, arg CreateShowParams) (Show, e
 		&i.Type,
 		&i.Title,
 		&i.Description,
-		&i.CategoryID,
+		&i.Category,
 		&i.Language,
 		&i.Duration,
 		&i.PublishDate,
@@ -68,7 +68,7 @@ func (q *Queries) DeleteShow(ctx context.Context, id int64) error {
 }
 
 const getShowByID = `-- name: GetShowByID :one
-SELECT id, type, title, description, category_id, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows WHERE id = $1
+SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows WHERE id = $1
 `
 
 func (q *Queries) GetShowByID(ctx context.Context, id int64) (Show, error) {
@@ -79,7 +79,7 @@ func (q *Queries) GetShowByID(ctx context.Context, id int64) (Show, error) {
 		&i.Type,
 		&i.Title,
 		&i.Description,
-		&i.CategoryID,
+		&i.Category,
 		&i.Language,
 		&i.Duration,
 		&i.PublishDate,
@@ -92,7 +92,7 @@ func (q *Queries) GetShowByID(ctx context.Context, id int64) (Show, error) {
 }
 
 const listShows = `-- name: ListShows :many
-SELECT id, type, title, description, category_id, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
+SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
 ORDER BY created_at DESC
 LIMIT $1
 OFFSET $2
@@ -117,7 +117,7 @@ func (q *Queries) ListShows(ctx context.Context, arg ListShowsParams) ([]Show, e
 			&i.Type,
 			&i.Title,
 			&i.Description,
-			&i.CategoryID,
+			&i.Category,
 			&i.Language,
 			&i.Duration,
 			&i.PublishDate,
@@ -139,22 +139,22 @@ func (q *Queries) ListShows(ctx context.Context, arg ListShowsParams) ([]Show, e
 	return items, nil
 }
 
-const listShowsByCategoryID = `-- name: ListShowsByCategoryID :many
-SELECT id, type, title, description, category_id, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
-WHERE category_id = $1
+const listShowsByCategory = `-- name: ListShowsByCategory :many
+SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
+WHERE category = $1
 ORDER BY created_at DESC
 LIMIT $2
 OFFSET $3
 `
 
-type ListShowsByCategoryIDParams struct {
-	CategoryID int64
-	Limit      int32
-	Offset     int32
+type ListShowsByCategoryParams struct {
+	Category sql.NullString
+	Limit    int32
+	Offset   int32
 }
 
-func (q *Queries) ListShowsByCategoryID(ctx context.Context, arg ListShowsByCategoryIDParams) ([]Show, error) {
-	rows, err := q.db.QueryContext(ctx, listShowsByCategoryID, arg.CategoryID, arg.Limit, arg.Offset)
+func (q *Queries) ListShowsByCategory(ctx context.Context, arg ListShowsByCategoryParams) ([]Show, error) {
+	rows, err := q.db.QueryContext(ctx, listShowsByCategory, arg.Category, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (q *Queries) ListShowsByCategoryID(ctx context.Context, arg ListShowsByCate
 			&i.Type,
 			&i.Title,
 			&i.Description,
-			&i.CategoryID,
+			&i.Category,
 			&i.Language,
 			&i.Duration,
 			&i.PublishDate,
@@ -191,9 +191,9 @@ func (q *Queries) ListShowsByCategoryID(ctx context.Context, arg ListShowsByCate
 
 const updateShow = `-- name: UpdateShow :one
 UPDATE shows
-SET type = $2, title = $3, description = $4, category_id = $5, language = $6, duration = $7, publish_date = $8, media_url = $9, source = $10
+SET type = $2, title = $3, description = $4, category = $5, language = $6, duration = $7, publish_date = $8, media_url = $9, source = $10
 WHERE id = $1
-RETURNING id, type, title, description, category_id, language, duration, publish_date, media_url, source, created_at, updated_at
+RETURNING id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at
 `
 
 type UpdateShowParams struct {
@@ -201,7 +201,7 @@ type UpdateShowParams struct {
 	Type        ShowType
 	Title       string
 	Description string
-	CategoryID  int64
+	Category    sql.NullString
 	Language    string
 	Duration    int32
 	PublishDate sql.NullTime
@@ -215,7 +215,7 @@ func (q *Queries) UpdateShow(ctx context.Context, arg UpdateShowParams) (Show, e
 		arg.Type,
 		arg.Title,
 		arg.Description,
-		arg.CategoryID,
+		arg.Category,
 		arg.Language,
 		arg.Duration,
 		arg.PublishDate,
@@ -228,7 +228,7 @@ func (q *Queries) UpdateShow(ctx context.Context, arg UpdateShowParams) (Show, e
 		&i.Type,
 		&i.Title,
 		&i.Description,
-		&i.CategoryID,
+		&i.Category,
 		&i.Language,
 		&i.Duration,
 		&i.PublishDate,

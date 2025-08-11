@@ -53,19 +53,12 @@ func (ns NullShowType) Value() (driver.Value, error) {
 	return string(ns.ShowType), nil
 }
 
-type Category struct {
-	ID        int64
-	Name      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
 type Show struct {
 	ID          int64
 	Type        ShowType
 	Title       string
 	Description string
-	CategoryID  int64
+	Category    sql.NullString
 	Language    string
 	Duration    int32
 	PublishDate sql.NullTime

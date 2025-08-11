@@ -18,7 +18,7 @@ type Show struct {
 	Type        ShowType
 	Title       string
 	Description string
-	CategoryID  int64
+	Category    string
 	Language    string
 	Duration    time.Duration
 	PublishDate *time.Time
