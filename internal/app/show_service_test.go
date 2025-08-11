@@ -1,0 +1,624 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/mhndakbar/cms-discovery/internal/domain"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+)
+
+type MockShowRepository struct {
+	mock.Mock
+}
+
+func (m *MockShowRepository) Create(ctx context.Context, show *domain.Show) (int64, error) {
+	args := m.Called(ctx, show)
+	return args.Get(0).(int64), args.Error(1)
+}
+
+func (m *MockShowRepository) Update(ctx context.Context, show *domain.Show) error {
+	args := m.Called(ctx, show)
+	return args.Error(0)
+}
+
+func (m *MockShowRepository) GetByID(ctx context.Context, id int64) (*domain.Show, error) {
+	args := m.Called(ctx, id)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*domain.Show), args.Error(1)
+}
+
+func (m *MockShowRepository) List(ctx context.Context, filter domain.ShowFilter, page domain.Page) ([]domain.Show, error) {
+	args := m.Called(ctx, filter, page)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]domain.Show), args.Error(1)
+}
+
+func (m *MockShowRepository) Delete(ctx context.Context, id int64) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
+
+func TestShowService_CreateShow(t *testing.T) {
+	tests := []struct {
+		name          string
+		show          *domain.Show
+		setupMocks    func(*MockShowRepository)
+		expectedID    int64
+		expectedError string
+	}{
+		{
+			name: "successful show creation",
+			show: &domain.Show{
+				Title:       "Test Podcast",
+				Type:        domain.ShowTypePodcast,
+				MediaURL:    "https://example.com/podcast.mp3",
+				Duration:    30 * time.Minute,
+				CategoryID:  1,
+				Description: "A test podcast",
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Create", mock.Anything, mock.MatchedBy(func(s *domain.Show) bool {
+					return s.Title == "Test Podcast" && s.Type == domain.ShowTypePodcast
+				})).Return(int64(1), nil)
+			},
+			expectedID:    1,
+			expectedError: "",
+		},
+		{
+			name: "successful documentary creation",
+			show: &domain.Show{
+				Title:       "Test Documentary",
+				Type:        domain.ShowTypeDocumentary,
+				MediaURL:    "https://example.com/doc.mp4",
+				Duration:    60 * time.Minute,
+				CategoryID:  2,
+				Description: "A test documentary",
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Create", mock.Anything, mock.MatchedBy(func(s *domain.Show) bool {
+					return s.Title == "Test Documentary" && s.Type == domain.ShowTypeDocumentary
+				})).Return(int64(2), nil)
+			},
+			expectedID:    2,
+			expectedError: "",
+		},
+		{
+			name:          "nil show",
+			show:          nil,
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "validation error",
+		},
+		{
+			name: "empty title",
+			show: &domain.Show{
+				Title:      "",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/podcast.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "title is required",
+		},
+		{
+			name: "whitespace title",
+			show: &domain.Show{
+				Title:      "   ",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/podcast.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "title is required",
+		},
+		{
+			name: "invalid show type",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       "invalid_type",
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "invalid show type",
+		},
+		{
+			name: "empty media URL",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "media url is required",
+		},
+		{
+			name: "zero duration",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   0,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "validation error",
+		},
+		{
+			name: "negative duration",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   -5 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "validation error",
+		},
+		{
+			name: "zero category ID",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 0,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedID:    0,
+			expectedError: "validation error",
+		},
+		{
+			name: "repository create error",
+			show: &domain.Show{
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Create", mock.Anything, mock.Anything).Return(int64(0), errors.New("database error"))
+			},
+			expectedID:    0,
+			expectedError: "database error",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			id, err := service.CreateShow(context.Background(), tt.show)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Equal(t, int64(0), id)
+			} else {
+				assert.NoError(t, err)
+				assert.Equal(t, tt.expectedID, id)
+				assert.NotZero(t, tt.show.CreatedAt)
+				assert.NotZero(t, tt.show.UpdatedAt)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestShowService_UpdateShow(t *testing.T) {
+	tests := []struct {
+		name          string
+		show          *domain.Show
+		setupMocks    func(*MockShowRepository)
+		expectedError string
+	}{
+		{
+			name: "successful show update",
+			show: &domain.Show{
+				ID:         1,
+				Title:      "Updated Podcast",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/updated.mp3",
+				Duration:   45 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Update", mock.Anything, mock.MatchedBy(func(s *domain.Show) bool {
+					return s.ID == 1 && s.Title == "Updated Podcast"
+				})).Return(nil)
+			},
+			expectedError: "",
+		},
+		{
+			name: "zero show ID",
+			show: &domain.Show{
+				ID:         0,
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks:    func(repo *MockShowRepository) {},
+			expectedError: "show id is required",
+		},
+		{
+			name: "repository update error",
+			show: &domain.Show{
+				ID:         1,
+				Title:      "Test Show",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/show.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Update", mock.Anything, mock.Anything).Return(errors.New("update failed"))
+			},
+			expectedError: "update failed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			err := service.UpdateShow(context.Background(), tt.show)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+			} else {
+				assert.NoError(t, err)
+				assert.NotZero(t, tt.show.UpdatedAt)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestShowService_GetShow(t *testing.T) {
+	tests := []struct {
+		name          string
+		showID        int64
+		setupMocks    func(*MockShowRepository)
+		expectedShow  *domain.Show
+		expectedError string
+	}{
+		{
+			name:   "successful get show",
+			showID: 1,
+			setupMocks: func(repo *MockShowRepository) {
+				show := &domain.Show{
+					ID:         1,
+					Title:      "Test Podcast",
+					Type:       domain.ShowTypePodcast,
+					MediaURL:   "https://example.com/podcast.mp3",
+					Duration:   30 * time.Minute,
+					CategoryID: 1,
+				}
+				repo.On("GetByID", mock.Anything, int64(1)).Return(show, nil)
+			},
+			expectedShow: &domain.Show{
+				ID:         1,
+				Title:      "Test Podcast",
+				Type:       domain.ShowTypePodcast,
+				MediaURL:   "https://example.com/podcast.mp3",
+				Duration:   30 * time.Minute,
+				CategoryID: 1,
+			},
+			expectedError: "",
+		},
+		{
+			name:   "zero show ID",
+			showID: 0,
+			setupMocks: func(repo *MockShowRepository) {
+			},
+			expectedShow:  nil,
+			expectedError: "show id is required",
+		},
+		{
+			name:   "negative show ID",
+			showID: -1,
+			setupMocks: func(repo *MockShowRepository) {
+			},
+			expectedShow:  nil,
+			expectedError: "show id is required",
+		},
+		{
+			name:   "show not found",
+			showID: 999,
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("GetByID", mock.Anything, int64(999)).Return(nil, errors.New("show not found"))
+			},
+			expectedShow:  nil,
+			expectedError: "show not found",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			show, err := service.GetShow(context.Background(), tt.showID)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, show)
+			} else {
+				assert.NoError(t, err)
+				assert.Equal(t, tt.expectedShow, show)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestShowService_ListShows(t *testing.T) {
+	tests := []struct {
+		name          string
+		filter        domain.ShowFilter
+		page          domain.Page
+		setupMocks    func(*MockShowRepository)
+		expectedShows []domain.Show
+		expectedError string
+	}{
+		{
+			name: "successful list shows",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("podcast"),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{
+					{
+						ID:         1,
+						Title:      "Test Podcast",
+						Type:       domain.ShowTypePodcast,
+						MediaURL:   "https://example.com/podcast.mp3",
+						Duration:   30 * time.Minute,
+						CategoryID: 1,
+					},
+				}
+				repo.On("List", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{
+				{
+					ID:         1,
+					Title:      "Test Podcast",
+					Type:       domain.ShowTypePodcast,
+					MediaURL:   "https://example.com/podcast.mp3",
+					Duration:   30 * time.Minute,
+					CategoryID: 1,
+				},
+			},
+			expectedError: "",
+		},
+		{
+			name:   "normalize page limits",
+			filter: domain.ShowFilter{},
+			page: domain.Page{
+				Limit:  150,
+				Offset: -5,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 20, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name: "trim keyword whitespace",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("  podcast  "),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("List", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name: "empty keyword becomes nil",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("   "),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name:   "repository list error",
+			filter: domain.ShowFilter{},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("list failed"))
+			},
+			expectedShows: nil,
+			expectedError: "list failed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			shows, err := service.ListShows(context.Background(), tt.filter, tt.page)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, shows)
+			} else {
+				assert.NoError(t, err)
+				assert.Equal(t, tt.expectedShows, shows)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestShowService_DeleteShow(t *testing.T) {
+	tests := []struct {
+		name          string
+		showID        int64
+		setupMocks    func(*MockShowRepository)
+		expectedError string
+	}{
+		{
+			name:   "successful delete show",
+			showID: 1,
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Delete", mock.Anything, int64(1)).Return(nil)
+			},
+			expectedError: "",
+		},
+		{
+			name:   "zero show ID",
+			showID: 0,
+			setupMocks: func(repo *MockShowRepository) {
+			},
+			expectedError: "show id is required",
+		},
+		{
+			name:   "negative show ID",
+			showID: -1,
+			setupMocks: func(repo *MockShowRepository) {
+			},
+			expectedError: "show id is required",
+		},
+		{
+			name:   "repository delete error",
+			showID: 1,
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("Delete", mock.Anything, int64(1)).Return(errors.New("delete failed"))
+			},
+			expectedError: "delete failed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			err := service.DeleteShow(context.Background(), tt.showID)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+			} else {
+				assert.NoError(t, err)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
+func TestNormalizePage(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    domain.Page
+		expected domain.Page
+	}{
+		{"valid page", domain.Page{Limit: 10, Offset: 5}, domain.Page{Limit: 10, Offset: 5}},
+		{"zero limit", domain.Page{Limit: 0, Offset: 0}, domain.Page{Limit: 20, Offset: 0}},
+		{"negative limit", domain.Page{Limit: -5, Offset: 0}, domain.Page{Limit: 20, Offset: 0}},
+		{"limit too high", domain.Page{Limit: 150, Offset: 0}, domain.Page{Limit: 20, Offset: 0}},
+		{"negative offset", domain.Page{Limit: 10, Offset: -5}, domain.Page{Limit: 10, Offset: 0}},
+		{"both invalid", domain.Page{Limit: 0, Offset: -10}, domain.Page{Limit: 20, Offset: 0}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			normalizePage(&tt.input)
+			assert.Equal(t, tt.expected, tt.input)
+		})
+	}
+}
+
+func TestTrimKeyword(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    *string
+		expected *string
+	}{
+		{"nil keyword", nil, nil},
+		{"empty string", stringPtr(""), nil},
+		{"whitespace only", stringPtr("   "), nil},
+		{"normal keyword", stringPtr("podcast"), stringPtr("podcast")},
+		{"keyword with spaces", stringPtr("  podcast  "), stringPtr("podcast")},
+		{"keyword with tabs", stringPtr("\tpodcast\t"), stringPtr("podcast")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			trimKeyword(&tt.input)
+			assert.Equal(t, tt.expected, tt.input)
+		})
+	}
+}
+
+func stringPtr(s string) *string {
+	return &s
+}
