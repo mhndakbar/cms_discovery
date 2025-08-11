@@ -6,6 +6,7 @@ type Page struct {
 }
 
 type ShowFilter struct {
-	Type    *ShowType
-	Keyword *string
+	Type       *ShowType
+	Keyword    *string
+	CategoryID *int64
 }

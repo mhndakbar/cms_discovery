@@ -27,11 +27,20 @@ func (q *Queries) CreateCategory(ctx context.Context, name string) (Category, er
 	return i, err
 }
 
+const deleteCategory = `-- name: DeleteCategory :exec
+DELETE FROM categories WHERE id = $1
+`
+
+func (q *Queries) DeleteCategory(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteCategory, id)
+	return err
+}
+
 const getCategoryByID = `-- name: GetCategoryByID :one
 SELECT id, name, created_at, updated_at FROM categories WHERE id = $1
 `
 
-func (q *Queries) GetCategoryByID(ctx context.Context, id int32) (Category, error) {
+func (q *Queries) GetCategoryByID(ctx context.Context, id int64) (Category, error) {
 	row := q.db.QueryRowContext(ctx, getCategoryByID, id)
 	var i Category
 	err := row.Scan(
@@ -45,10 +54,18 @@ func (q *Queries) GetCategoryByID(ctx context.Context, id int32) (Category, erro
 
 const listCategories = `-- name: ListCategories :many
 SELECT id, name, created_at, updated_at FROM categories
+ORDER BY created_at DESC
+LIMIT $1
+OFFSET $2
 `
 
-func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
-	rows, err := q.db.QueryContext(ctx, listCategories)
+type ListCategoriesParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListCategories(ctx context.Context, arg ListCategoriesParams) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, listCategories, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -73,4 +90,28 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCategory = `-- name: UpdateCategory :one
+UPDATE categories
+SET name = $2
+WHERE id = $1
+RETURNING id, name, created_at, updated_at
+`
+
+type UpdateCategoryParams struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (Category, error) {
+	row := q.db.QueryRowContext(ctx, updateCategory, arg.ID, arg.Name)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

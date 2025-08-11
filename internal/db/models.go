@@ -6,22 +6,66 @@ package db
 
 import (
 	"database/sql"
+	"database/sql/driver"
+	"fmt"
 	"time"
 )
 
+type ShowType string
+
+const (
+	ShowTypePodcast     ShowType = "podcast"
+	ShowTypeDocumentary ShowType = "documentary"
+)
+
+func (e *ShowType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ShowType(s)
+	case string:
+		*e = ShowType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ShowType: %T", src)
+	}
+	return nil
+}
+
+type NullShowType struct {
+	ShowType ShowType
+	Valid    bool // Valid is true if ShowType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullShowType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ShowType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ShowType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullShowType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ShowType), nil
+}
+
 type Category struct {
-	ID        int32
+	ID        int64
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-type Episode struct {
-	ID          int32
-	ShowID      int32
-	CategoryID  int32
+type Show struct {
+	ID          int64
+	Type        ShowType
 	Title       string
 	Description string
+	CategoryID  int64
 	Language    string
 	Duration    int32
 	PublishDate sql.NullTime
@@ -31,17 +75,8 @@ type Episode struct {
 	UpdatedAt   time.Time
 }
 
-type Show struct {
-	ID          int32
-	Type        string
-	Title       string
-	Description string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
 type User struct {
-	ID           int32
+	ID           int64
 	Email        string
 	PasswordHash string
 	Role         string

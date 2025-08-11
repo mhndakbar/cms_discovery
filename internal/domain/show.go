@@ -4,9 +4,13 @@ import "time"
 
 type ShowType string
 
+type Source string
+
 const (
 	ShowTypePodcast     ShowType = "podcast"
 	ShowTypeDocumentary ShowType = "documentary"
+
+	SourceYoutube Source = "youtube"
 )
 
 type Show struct {
@@ -14,6 +18,12 @@ type Show struct {
 	Type        ShowType
 	Title       string
 	Description string
+	CategoryID  int64
+	Language    string
+	Duration    time.Duration
+	PublishDate *time.Time
+	MediaURL    string
+	Source      Source
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
