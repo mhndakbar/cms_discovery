@@ -15,5 +15,11 @@ CREATE TABLE shows (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX idx_shows_type ON shows(type);
+CREATE INDEX idx_shows_category ON shows(category);
+CREATE INDEX idx_shows_language ON shows(language);
+CREATE INDEX idx_shows_created_at ON shows(created_at DESC);
+CREATE INDEX idx_shows_search ON shows USING gin(to_tsvector('english', title || ' ' || description));
+
 -- +goose Down
 DROP TABLE shows;
