@@ -29,9 +29,14 @@ func NewUserService(r domain.UserRepository, pw PasswordComparer, tk domain.Toke
 }
 
 func (u *UserService) Register(ctx context.Context, email, plainPassword string, role domain.UserRole) (int64, error) {
-	if !validEmail(email) || len(plainPassword) < 6 {
-		return 0, errors.New("invalid email or password")
+	if !validEmail(email) {
+		return 0, errors.New("invalid email")
 	}
+
+	if len(plainPassword) < 6 {
+		return 0, errors.New("password must be at least 6 characters long")
+	}
+
 	if role != domain.UserRoleAdmin && role != domain.UserRoleEditor {
 		return 0, errors.New("invalid role")
 	}

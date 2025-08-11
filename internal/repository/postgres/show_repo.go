@@ -25,9 +25,14 @@ func (r *showRepository) Create(ctx context.Context, show *domain.Show) (int64, 
 		Category:    sql.NullString{String: show.Category, Valid: show.Category != ""},
 		Language:    show.Language,
 		Duration:    int32(show.Duration.Seconds()),
-		PublishDate: sql.NullTime{Time: *show.PublishDate, Valid: show.PublishDate != nil},
-		MediaUrl:    show.MediaURL,
-		Source:      string(show.Source),
+		PublishDate: sql.NullTime{Time: func() time.Time {
+			if show.PublishDate != nil {
+				return *show.PublishDate
+			}
+			return time.Time{}
+		}(), Valid: show.PublishDate != nil},
+		MediaUrl: show.MediaURL,
+		Source:   string(show.Source),
 	})
 	if err != nil {
 		return 0, err
@@ -44,7 +49,7 @@ func (r *showRepository) Update(ctx context.Context, show *domain.Show) error {
 		Category:    sql.NullString{String: show.Category, Valid: show.Category != ""},
 		Language:    show.Language,
 		Duration:    int32(show.Duration.Seconds()),
-		PublishDate: sql.NullTime{Time: *show.PublishDate, Valid: show.PublishDate != nil},
+		PublishDate: nullTime(show.PublishDate),
 		MediaUrl:    show.MediaURL,
 		Source:      string(show.Source),
 	})
@@ -105,14 +110,25 @@ func (r *showRepository) SearchWithFilters(ctx context.Context, filter domain.Sh
 	var rows []db.Show
 	var err error
 
-	rows, err = r.q.SearchWithFilters(ctx, db.SearchWithFiltersParams{
-		Limit:   int32(page.Limit),
-		Offset:  int32(page.Offset),
-		Column1: db.ShowType(*filter.Type),
-		Column2: *filter.Category,
-		Column3: *filter.Keyword,
-		Column4: *filter.Language,
-	})
+	params := db.SearchWithFiltersParams{
+		Lim: int32(page.Limit),
+		Off: int32(page.Offset),
+	}
+
+	if filter.Type != nil {
+		params.Type = sql.NullString{String: string(*filter.Type), Valid: true}
+	}
+	if filter.Category != nil {
+		params.Category = sql.NullString{String: *filter.Category, Valid: true}
+	}
+	if filter.Keyword != nil {
+		params.Keyword = sql.NullString{String: *filter.Keyword, Valid: true}
+	}
+	if filter.Language != nil {
+		params.Language = sql.NullString{String: *filter.Language, Valid: true}
+	}
+
+	rows, err = r.q.SearchWithFilters(ctx, params)
 
 	if err != nil {
 		return nil, err
@@ -140,4 +156,11 @@ func (r *showRepository) SearchWithFilters(ctx context.Context, filter domain.Sh
 
 func (r *showRepository) Delete(ctx context.Context, id int64) error {
 	return r.q.DeleteShow(ctx, id)
+}
+
+func nullTime(t *time.Time) sql.NullTime {
+	if t == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *t, Valid: true}
 }

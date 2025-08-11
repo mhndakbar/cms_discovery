@@ -1,6 +1,8 @@
 package dto
 
-import "time"
+import (
+	"time"
+)
 
 type CreateShowRequest struct {
 	Title       string `json:"title"`
@@ -16,6 +18,7 @@ type CreateShowRequest struct {
 
 type UpdateShowRequest struct {
 	Title       *string `json:"title,omitempty"`
+	Type        *string `json:"type,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Category    *string `json:"category,omitempty"`
 	Language    *string `json:"language,omitempty"`
@@ -23,6 +26,13 @@ type UpdateShowRequest struct {
 	PublishDate *string `json:"publish_date,omitempty"`
 	MediaURL    *string `json:"media_url,omitempty"`
 	Source      *string `json:"source,omitempty"`
+}
+
+type SearchShowsRequest struct {
+	Type     *string `json:"type,omitempty"`
+	Category *string `json:"category,omitempty"`
+	Keyword  *string `json:"keyword,omitempty"`
+	Language *string `json:"language,omitempty"`
 }
 
 type ShowResponse struct {

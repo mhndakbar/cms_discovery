@@ -28,7 +28,7 @@ func NewCMSHandler(showService app.ShowService) *CMSHandler {
 func (h *CMSHandler) CreateShow(w http.ResponseWriter, r *http.Request) {
 	var req dto.CreateShowRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		http.Error(w, "Could not decode request body", http.StatusBadRequest)
 		return
 	}
 
@@ -77,17 +77,13 @@ func (h *CMSHandler) UpdateShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	show := domain.Show{
-		ID: id,
-	}
-
-	err = h.ShowService.UpdateShow(r.Context(), &show)
+	show, err := h.ShowService.UpdateShow(r.Context(), id, req)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("failed to update show: %v", err.Error()), http.StatusInternalServerError)
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	json.NewEncoder(w).Encode(toShowResponse(show))
 }
 
 // GET /v1/cms/shows/{id}
@@ -106,7 +102,7 @@ func (h *CMSHandler) GetShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(show)
+	json.NewEncoder(w).Encode(toShowResponse(*show))
 }
 
 // DELETE /v1/cms/shows/{id}
@@ -124,5 +120,5 @@ func (h *CMSHandler) DeleteShow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	json.NewEncoder(w).Encode(map[string]interface{}{"message": "show deleted successfully"})
 }

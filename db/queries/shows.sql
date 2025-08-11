@@ -19,14 +19,17 @@ limit $1
 offset $2;
 
 -- name: SearchWithFilters :many
-SELECT * FROM shows
-WHERE ($1::show_type IS NULL OR type = $1::show_type)
-  AND ($2::text IS NULL OR category = $2)
-  AND ($3::text IS NULL OR (title ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%'))
-  AND ($4::text IS NULL OR language = $4)
+SELECT
+  id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at
+FROM shows
+WHERE (sqlc.narg(type)::text     IS NULL OR type::text      = sqlc.narg(type)::text)
+  AND (sqlc.narg(category)::text IS NULL OR category        = sqlc.narg(category)::text)
+  AND (sqlc.narg(keyword)::text  IS NULL OR (title ILIKE '%' || sqlc.narg(keyword)::text || '%'
+                                          OR  description ILIKE '%' || sqlc.narg(keyword)::text || '%'))
+  AND (sqlc.narg(language)::text IS NULL OR language        = sqlc.narg(language)::text)
 ORDER BY created_at DESC
-limit $5
-offset $6;
+LIMIT  sqlc.arg(lim)
+OFFSET sqlc.arg(off);
 
 -- name: DeleteShow :exec
 DELETE FROM shows WHERE id = $1;

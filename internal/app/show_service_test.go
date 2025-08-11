@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mhndakbar/cms-discovery/internal/domain"
+	"github.com/mhndakbar/cms-discovery/internal/dto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )
@@ -228,53 +229,69 @@ func TestShowService_CreateShow(t *testing.T) {
 func TestShowService_UpdateShow(t *testing.T) {
 	tests := []struct {
 		name          string
-		show          *domain.Show
+		id            int64
+		req           dto.UpdateShowRequest
 		setupMocks    func(*MockShowRepository)
+		expectedShow  domain.Show
 		expectedError string
 	}{
 		{
 			name: "successful show update",
-			show: &domain.Show{
-				ID:       1,
-				Title:    "Updated Podcast",
-				Type:     domain.ShowTypePodcast,
-				MediaURL: "https://example.com/updated.mp3",
-				Duration: 45 * time.Minute,
-				Category: "category",
+			id:   1,
+			req: dto.UpdateShowRequest{
+				Title: stringPtr("Updated Title"),
 			},
 			setupMocks: func(repo *MockShowRepository) {
+				existingShow := &domain.Show{
+					ID:       1,
+					Title:    "Original Title",
+					Type:     domain.ShowTypePodcast,
+					MediaURL: "https://example.com/original.mp3",
+					Duration: 30 * time.Minute,
+					Category: "original",
+				}
+				repo.On("GetByID", mock.Anything, int64(1)).Return(existingShow, nil)
 				repo.On("Update", mock.Anything, mock.MatchedBy(func(s *domain.Show) bool {
-					return s.ID == 1 && s.Title == "Updated Podcast"
+					return s.ID == 1 && s.Title == "Updated Title"
 				})).Return(nil)
+			},
+			expectedShow: domain.Show{
+				ID:       1,
+				Title:    "Updated Title",
+				Type:     domain.ShowTypePodcast,
+				MediaURL: "https://example.com/original.mp3",
+				Duration: 30 * time.Minute,
+				Category: "original",
 			},
 			expectedError: "",
 		},
 		{
-			name: "zero show ID",
-			show: &domain.Show{
-				ID:       0,
-				Title:    "Test Show",
-				Type:     domain.ShowTypePodcast,
-				MediaURL: "https://example.com/show.mp3",
-				Duration: 30 * time.Minute,
-				Category: "category",
-			},
+			name:          "zero show ID",
+			id:            0,
+			req:           dto.UpdateShowRequest{},
 			setupMocks:    func(repo *MockShowRepository) {},
+			expectedShow:  domain.Show{},
 			expectedError: "show id is required",
 		},
 		{
 			name: "repository update error",
-			show: &domain.Show{
-				ID:       1,
-				Title:    "Test Show",
-				Type:     domain.ShowTypePodcast,
-				MediaURL: "https://example.com/show.mp3",
-				Duration: 30 * time.Minute,
-				Category: "category",
+			id:   1,
+			req: dto.UpdateShowRequest{
+				Title: stringPtr("Updated Title"),
 			},
 			setupMocks: func(repo *MockShowRepository) {
+				existingShow := &domain.Show{
+					ID:       1,
+					Title:    "Original Title",
+					Type:     domain.ShowTypePodcast,
+					MediaURL: "https://example.com/original.mp3",
+					Duration: 30 * time.Minute,
+					Category: "original",
+				}
+				repo.On("GetByID", mock.Anything, int64(1)).Return(existingShow, nil)
 				repo.On("Update", mock.Anything, mock.Anything).Return(errors.New("update failed"))
 			},
+			expectedShow:  domain.Show{},
 			expectedError: "update failed",
 		},
 	}
@@ -286,14 +303,16 @@ func TestShowService_UpdateShow(t *testing.T) {
 
 			service := NewShowService(mockRepo)
 
-			err := service.UpdateShow(context.Background(), tt.show)
+			show, err := service.UpdateShow(context.Background(), tt.id, tt.req)
 
 			if tt.expectedError != "" {
 				assert.Error(t, err)
 				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Equal(t, tt.expectedShow, show)
 			} else {
 				assert.NoError(t, err)
-				assert.NotZero(t, tt.show.UpdatedAt)
+				assert.Equal(t, tt.expectedShow.Title, show.Title)
+				assert.Equal(t, tt.expectedShow.ID, show.ID)
 			}
 
 			mockRepo.AssertExpectations(t)
@@ -605,7 +624,7 @@ func TestTrimKeyword(t *testing.T) {
 func TestShowService_SearchShows(t *testing.T) {
 	tests := []struct {
 		name          string
-		filter        domain.ShowFilter
+		req           dto.SearchShowsRequest
 		page          domain.Page
 		setupMocks    func(*MockShowRepository)
 		expectedShows []domain.Show
@@ -613,7 +632,7 @@ func TestShowService_SearchShows(t *testing.T) {
 	}{
 		{
 			name: "successful search with keyword",
-			filter: domain.ShowFilter{
+			req: dto.SearchShowsRequest{
 				Keyword: stringPtr("podcast"),
 			},
 			page: domain.Page{
@@ -647,8 +666,8 @@ func TestShowService_SearchShows(t *testing.T) {
 		},
 		{
 			name: "search with type filter",
-			filter: domain.ShowFilter{
-				Type: showTypePtr(domain.ShowTypePodcast),
+			req: dto.SearchShowsRequest{
+				Type: stringPtr("podcast"),
 			},
 			page: domain.Page{
 				Limit:  10,
@@ -663,7 +682,7 @@ func TestShowService_SearchShows(t *testing.T) {
 		},
 		{
 			name: "search with category filter",
-			filter: domain.ShowFilter{
+			req: dto.SearchShowsRequest{
 				Category: stringPtr("Technology"),
 			},
 			page: domain.Page{
@@ -679,7 +698,7 @@ func TestShowService_SearchShows(t *testing.T) {
 		},
 		{
 			name: "trim keyword whitespace",
-			filter: domain.ShowFilter{
+			req: dto.SearchShowsRequest{
 				Keyword: stringPtr("  podcast  "),
 			},
 			page: domain.Page{
@@ -695,7 +714,7 @@ func TestShowService_SearchShows(t *testing.T) {
 		},
 		{
 			name: "empty keyword becomes nil",
-			filter: domain.ShowFilter{
+			req: dto.SearchShowsRequest{
 				Keyword: stringPtr("   "),
 			},
 			page: domain.Page{
@@ -710,14 +729,16 @@ func TestShowService_SearchShows(t *testing.T) {
 			expectedError: "",
 		},
 		{
-			name:   "repository search error",
-			filter: domain.ShowFilter{},
+			name: "repository search error",
+			req: dto.SearchShowsRequest{
+				Keyword: stringPtr("test"),
+			},
 			page: domain.Page{
 				Limit:  10,
 				Offset: 0,
 			},
 			setupMocks: func(repo *MockShowRepository) {
-				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("search failed"))
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{Keyword: stringPtr("test")}, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("search failed"))
 			},
 			expectedShows: nil,
 			expectedError: "search failed",
@@ -731,7 +752,7 @@ func TestShowService_SearchShows(t *testing.T) {
 
 			service := NewShowService(mockRepo)
 
-			shows, err := service.SearchShows(context.Background(), tt.filter, tt.page)
+			shows, err := service.SearchShows(context.Background(), tt.req, tt.page)
 
 			if tt.expectedError != "" {
 				assert.Error(t, err)

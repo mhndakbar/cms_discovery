@@ -140,33 +140,36 @@ func (q *Queries) ListShows(ctx context.Context, arg ListShowsParams) ([]Show, e
 }
 
 const searchWithFilters = `-- name: SearchWithFilters :many
-SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
-WHERE ($1::show_type IS NULL OR type = $1::show_type)
-  AND ($2::text IS NULL OR category = $2)
-  AND ($3::text IS NULL OR (title ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%'))
-  AND ($4::text IS NULL OR language = $4)
+SELECT
+  id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at
+FROM shows
+WHERE ($1::text     IS NULL OR type::text      = $1::text)
+  AND ($2::text IS NULL OR category        = $2::text)
+  AND ($3::text  IS NULL OR (title ILIKE '%' || $3::text || '%'
+                                          OR  description ILIKE '%' || $3::text || '%'))
+  AND ($4::text IS NULL OR language        = $4::text)
 ORDER BY created_at DESC
-limit $5
-offset $6
+LIMIT  $6
+OFFSET $5
 `
 
 type SearchWithFiltersParams struct {
-	Column1 ShowType
-	Column2 string
-	Column3 string
-	Column4 string
-	Limit   int32
-	Offset  int32
+	Type     sql.NullString
+	Category sql.NullString
+	Keyword  sql.NullString
+	Language sql.NullString
+	Off      int32
+	Lim      int32
 }
 
 func (q *Queries) SearchWithFilters(ctx context.Context, arg SearchWithFiltersParams) ([]Show, error) {
 	rows, err := q.db.QueryContext(ctx, searchWithFilters,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Limit,
-		arg.Offset,
+		arg.Type,
+		arg.Category,
+		arg.Keyword,
+		arg.Language,
+		arg.Off,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err

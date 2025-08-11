@@ -29,36 +29,19 @@ func (h *DiscoveryHandler) ListShows(w http.ResponseWriter, r *http.Request) {
 	offset := parseIntDefault(q.Get("offset"), 0)
 	page := domain.Page{Limit: limit, Offset: offset}
 
-	// optional filters
-	var typePtr *domain.ShowType
+	searchReq := dto.SearchShowsRequest{}
+
 	if t := strings.TrimSpace(q.Get("type")); t != "" {
-		tmp := domain.ShowType(t)
-		typePtr = &tmp
+		searchReq.Type = &t
 	}
-
-	var catPtr *string
 	if c := strings.TrimSpace(q.Get("category")); c != "" {
-		clean := c
-		catPtr = &clean
+		searchReq.Category = &c
 	}
-
-	var kwPtr *string
 	if k := strings.TrimSpace(q.Get("keyword")); k != "" {
-		kw := k
-		kwPtr = &kw
+		searchReq.Keyword = &k
 	}
-
-	var langPtr *string
 	if l := strings.TrimSpace(q.Get("language")); l != "" {
-		lang := l
-		langPtr = &lang
-	}
-
-	filter := domain.ShowFilter{
-		Type:     typePtr,
-		Category: catPtr,
-		Keyword:  kwPtr,
-		Language: langPtr,
+		searchReq.Language = &l
 	}
 
 	var (
@@ -66,11 +49,8 @@ func (h *DiscoveryHandler) ListShows(w http.ResponseWriter, r *http.Request) {
 		err   error
 	)
 
-	if hasFilters(filter) {
-		items, err = h.shows.SearchShows(r.Context(), filter, page)
-	} else {
-		items, err = h.shows.ListShows(r.Context(), page)
-	}
+	items, err = h.shows.SearchShows(r.Context(), searchReq, page)
+
 	if err != nil {
 		http.Error(w, fmt.Sprintf("failed to list shows: %v", err.Error()), http.StatusInternalServerError)
 		return
@@ -81,12 +61,6 @@ func (h *DiscoveryHandler) ListShows(w http.ResponseWriter, r *http.Request) {
 		out = append(out, toShowResponse(sh))
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-func hasFilters(f domain.ShowFilter) bool {
-	return f.Type != nil || (f.Category != nil && strings.TrimSpace(*f.Category) != "") ||
-		(f.Keyword != nil && strings.TrimSpace(*f.Keyword) != "") ||
-		(f.Language != nil && strings.TrimSpace(*f.Language) != "")
 }
 
 func parseIntDefault(s string, def int) int {
