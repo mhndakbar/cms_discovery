@@ -49,6 +49,11 @@ func main() {
 		log.Fatal(err)
 	}
 
+	sqlDB.SetMaxOpenConns(100)                // Maximum number of open connections
+	sqlDB.SetMaxIdleConns(25)                 // Maximum number of idle connections
+	sqlDB.SetConnMaxLifetime(5 * time.Minute) // Maximum lifetime of a connection
+	sqlDB.SetConnMaxIdleTime(3 * time.Minute) // Maximum idle time of a connection
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := sqlDB.PingContext(ctx); err != nil {
