@@ -51,11 +51,22 @@ func (s *ShowService) GetShow(ctx context.Context, id int64) (*domain.Show, erro
 	return show, nil
 }
 
-func (s *ShowService) ListShows(ctx context.Context, f domain.ShowFilter, p domain.Page) ([]domain.Show, error) {
+func (s *ShowService) ListShows(ctx context.Context, p domain.Page) ([]domain.Show, error) {
+	normalizePage(&p)
+
+	shows, err := s.ShowRepo.List(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+
+	return shows, nil
+}
+
+func (s *ShowService) SearchShows(ctx context.Context, f domain.ShowFilter, p domain.Page) ([]domain.Show, error) {
 	normalizePage(&p)
 	trimKeyword(&f.Keyword)
 
-	shows, err := s.ShowRepo.List(ctx, f, p)
+	shows, err := s.ShowRepo.SearchWithFilters(ctx, f, p)
 	if err != nil {
 		return nil, err
 	}

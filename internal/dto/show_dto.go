@@ -6,7 +6,7 @@ type CreateShowRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Type        string `json:"type"`
-	CategoryID  int64  `json:"category_id"`
+	Category    string `json:"category"`
 	Language    string `json:"language"`
 	DurationSec int    `json:"duration_sec"`
 	PublishDate string `json:"publish_date"`
@@ -17,7 +17,7 @@ type CreateShowRequest struct {
 type UpdateShowRequest struct {
 	Title       *string `json:"title,omitempty"`
 	Description *string `json:"description,omitempty"`
-	CategoryID  *int64  `json:"category_id,omitempty"`
+	Category    *string `json:"category,omitempty"`
 	Language    *string `json:"language,omitempty"`
 	DurationSec *int    `json:"duration_sec,omitempty"`
 	PublishDate *string `json:"publish_date,omitempty"`
@@ -30,7 +30,7 @@ type ShowResponse struct {
 	Title       string    `json:"title"`
 	Description string    `json:"description"`
 	Type        string    `json:"type"`
-	CategoryID  int64     `json:"category_id"`
+	Category    string    `json:"category"`
 	Language    string    `json:"language"`
 	DurationSec int       `json:"duration_sec"`
 	PublishDate time.Time `json:"publish_date"`

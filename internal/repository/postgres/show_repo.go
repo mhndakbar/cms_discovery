@@ -72,22 +72,48 @@ func (r *showRepository) GetByID(ctx context.Context, id int64) (*domain.Show, e
 	}, nil
 }
 
-func (r *showRepository) List(ctx context.Context, filter domain.ShowFilter, page domain.Page) ([]domain.Show, error) {
+func (r *showRepository) List(ctx context.Context, page domain.Page) ([]domain.Show, error) {
+	rows, err := r.q.ListShows(ctx, db.ListShowsParams{
+		Limit:  int32(page.Limit),
+		Offset: int32(page.Offset),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var shows []domain.Show
+	for _, row := range rows {
+		shows = append(shows, domain.Show{
+			ID:          row.ID,
+			Type:        domain.ShowType(row.Type),
+			Title:       row.Title,
+			Description: row.Description,
+			Category:    row.Category.String,
+			Language:    row.Language,
+			Duration:    time.Duration(row.Duration) * time.Second,
+			PublishDate: &row.PublishDate.Time,
+			MediaURL:    row.MediaUrl,
+			Source:      domain.Source(row.Source),
+			CreatedAt:   row.CreatedAt,
+			UpdatedAt:   row.UpdatedAt,
+		})
+	}
+	return shows, nil
+}
+
+func (r *showRepository) SearchWithFilters(ctx context.Context, filter domain.ShowFilter, page domain.Page) ([]domain.Show, error) {
 	var rows []db.Show
 	var err error
 
-	if filter.Category != nil {
-		rows, err = r.q.ListShowsByCategory(ctx, db.ListShowsByCategoryParams{
-			Limit:    int32(page.Limit),
-			Offset:   int32(page.Offset),
-			Category: sql.NullString{String: *filter.Category, Valid: true},
-		})
-	} else {
-		rows, err = r.q.ListShows(ctx, db.ListShowsParams{
-			Limit:  int32(page.Limit),
-			Offset: int32(page.Offset),
-		})
-	}
+	rows, err = r.q.SearchWithFilters(ctx, db.SearchWithFiltersParams{
+		Limit:   int32(page.Limit),
+		Offset:  int32(page.Offset),
+		Column1: db.ShowType(*filter.Type),
+		Column2: *filter.Category,
+		Column3: *filter.Keyword,
+		Column4: *filter.Language,
+	})
+
 	if err != nil {
 		return nil, err
 	}

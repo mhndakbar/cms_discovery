@@ -9,4 +9,5 @@ type ShowFilter struct {
 	Type     *ShowType
 	Keyword  *string
 	Category *string
+	Language *string
 }

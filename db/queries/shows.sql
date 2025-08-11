@@ -15,15 +15,18 @@ SELECT * FROM shows WHERE id = $1;
 -- name: ListShows :many
 SELECT * FROM shows
 ORDER BY created_at DESC
-LIMIT $1
-OFFSET $2;
+limit $1
+offset $2;
 
--- name: ListShowsByCategory :many
+-- name: SearchWithFilters :many
 SELECT * FROM shows
-WHERE category = $1
+WHERE ($1::show_type IS NULL OR type = $1::show_type)
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR (title ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%'))
+  AND ($4::text IS NULL OR language = $4)
 ORDER BY created_at DESC
-LIMIT $2
-OFFSET $3;
+limit $5
+offset $6;
 
 -- name: DeleteShow :exec
 DELETE FROM shows WHERE id = $1;

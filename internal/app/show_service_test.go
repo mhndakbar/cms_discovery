@@ -33,7 +33,15 @@ func (m *MockShowRepository) GetByID(ctx context.Context, id int64) (*domain.Sho
 	return args.Get(0).(*domain.Show), args.Error(1)
 }
 
-func (m *MockShowRepository) List(ctx context.Context, filter domain.ShowFilter, page domain.Page) ([]domain.Show, error) {
+func (m *MockShowRepository) List(ctx context.Context, page domain.Page) ([]domain.Show, error) {
+	args := m.Called(ctx, page)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]domain.Show), args.Error(1)
+}
+
+func (m *MockShowRepository) SearchWithFilters(ctx context.Context, filter domain.ShowFilter, page domain.Page) ([]domain.Show, error) {
 	args := m.Called(ctx, filter, page)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
@@ -378,7 +386,6 @@ func TestShowService_GetShow(t *testing.T) {
 func TestShowService_ListShows(t *testing.T) {
 	tests := []struct {
 		name          string
-		filter        domain.ShowFilter
 		page          domain.Page
 		setupMocks    func(*MockShowRepository)
 		expectedShows []domain.Show
@@ -386,9 +393,6 @@ func TestShowService_ListShows(t *testing.T) {
 	}{
 		{
 			name: "successful list shows",
-			filter: domain.ShowFilter{
-				Keyword: stringPtr("podcast"),
-			},
 			page: domain.Page{
 				Limit:  10,
 				Offset: 0,
@@ -401,10 +405,10 @@ func TestShowService_ListShows(t *testing.T) {
 						Type:     domain.ShowTypePodcast,
 						MediaURL: "https://example.com/podcast.mp3",
 						Duration: 30 * time.Minute,
-						Category: "category",
+						Category: "Technology",
 					},
 				}
-				repo.On("List", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+				repo.On("List", mock.Anything, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
 			},
 			expectedShows: []domain.Show{
 				{
@@ -413,69 +417,61 @@ func TestShowService_ListShows(t *testing.T) {
 					Type:     domain.ShowTypePodcast,
 					MediaURL: "https://example.com/podcast.mp3",
 					Duration: 30 * time.Minute,
-					Category: "category",
+					Category: "Technology",
 				},
 			},
 			expectedError: "",
 		},
 		{
-			name:   "normalize page limits",
-			filter: domain.ShowFilter{},
+			name: "normalize page limits",
 			page: domain.Page{
 				Limit:  150,
 				Offset: -5,
 			},
 			setupMocks: func(repo *MockShowRepository) {
 				shows := []domain.Show{}
-				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 20, Offset: 0}).Return(shows, nil)
+				repo.On("List", mock.Anything, domain.Page{Limit: 20, Offset: 0}).Return(shows, nil)
 			},
 			expectedShows: []domain.Show{},
 			expectedError: "",
 		},
 		{
-			name: "trim keyword whitespace",
-			filter: domain.ShowFilter{
-				Keyword: stringPtr("  podcast  "),
-			},
+			name: "empty shows list",
 			page: domain.Page{
 				Limit:  10,
 				Offset: 0,
 			},
 			setupMocks: func(repo *MockShowRepository) {
 				shows := []domain.Show{}
-				repo.On("List", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+				repo.On("List", mock.Anything, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
 			},
 			expectedShows: []domain.Show{},
 			expectedError: "",
 		},
 		{
-			name: "empty keyword becomes nil",
-			filter: domain.ShowFilter{
-				Keyword: stringPtr("   "),
-			},
+			name: "repository list error",
 			page: domain.Page{
 				Limit:  10,
 				Offset: 0,
 			},
 			setupMocks: func(repo *MockShowRepository) {
-				shows := []domain.Show{}
-				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
-			},
-			expectedShows: []domain.Show{},
-			expectedError: "",
-		},
-		{
-			name:   "repository list error",
-			filter: domain.ShowFilter{},
-			page: domain.Page{
-				Limit:  10,
-				Offset: 0,
-			},
-			setupMocks: func(repo *MockShowRepository) {
-				repo.On("List", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("list failed"))
+				repo.On("List", mock.Anything, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("list failed"))
 			},
 			expectedShows: nil,
 			expectedError: "list failed",
+		},
+		{
+			name: "zero limit normalization",
+			page: domain.Page{
+				Limit:  0,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("List", mock.Anything, domain.Page{Limit: 20, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
 		},
 	}
 
@@ -486,7 +482,7 @@ func TestShowService_ListShows(t *testing.T) {
 
 			service := NewShowService(mockRepo)
 
-			shows, err := service.ListShows(context.Background(), tt.filter, tt.page)
+			shows, err := service.ListShows(context.Background(), tt.page)
 
 			if tt.expectedError != "" {
 				assert.Error(t, err)
@@ -606,6 +602,155 @@ func TestTrimKeyword(t *testing.T) {
 	}
 }
 
+func TestShowService_SearchShows(t *testing.T) {
+	tests := []struct {
+		name          string
+		filter        domain.ShowFilter
+		page          domain.Page
+		setupMocks    func(*MockShowRepository)
+		expectedShows []domain.Show
+		expectedError string
+	}{
+		{
+			name: "successful search with keyword",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("podcast"),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{
+					{
+						ID:       1,
+						Title:    "Test Podcast",
+						Type:     domain.ShowTypePodcast,
+						MediaURL: "https://example.com/podcast.mp3",
+						Duration: 30 * time.Minute,
+						Category: "Technology",
+					},
+				}
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{
+				{
+					ID:       1,
+					Title:    "Test Podcast",
+					Type:     domain.ShowTypePodcast,
+					MediaURL: "https://example.com/podcast.mp3",
+					Duration: 30 * time.Minute,
+					Category: "Technology",
+				},
+			},
+			expectedError: "",
+		},
+		{
+			name: "search with type filter",
+			filter: domain.ShowFilter{
+				Type: showTypePtr(domain.ShowTypePodcast),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{Type: showTypePtr(domain.ShowTypePodcast)}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name: "search with category filter",
+			filter: domain.ShowFilter{
+				Category: stringPtr("Technology"),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{Category: stringPtr("Technology")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name: "trim keyword whitespace",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("  podcast  "),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{Keyword: stringPtr("podcast")}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name: "empty keyword becomes nil",
+			filter: domain.ShowFilter{
+				Keyword: stringPtr("   "),
+			},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				shows := []domain.Show{}
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(shows, nil)
+			},
+			expectedShows: []domain.Show{},
+			expectedError: "",
+		},
+		{
+			name:   "repository search error",
+			filter: domain.ShowFilter{},
+			page: domain.Page{
+				Limit:  10,
+				Offset: 0,
+			},
+			setupMocks: func(repo *MockShowRepository) {
+				repo.On("SearchWithFilters", mock.Anything, domain.ShowFilter{}, domain.Page{Limit: 10, Offset: 0}).Return(nil, errors.New("search failed"))
+			},
+			expectedShows: nil,
+			expectedError: "search failed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockRepo := new(MockShowRepository)
+			tt.setupMocks(mockRepo)
+
+			service := NewShowService(mockRepo)
+
+			shows, err := service.SearchShows(context.Background(), tt.filter, tt.page)
+
+			if tt.expectedError != "" {
+				assert.Error(t, err)
+				assert.Contains(t, err.Error(), tt.expectedError)
+				assert.Nil(t, shows)
+			} else {
+				assert.NoError(t, err)
+				assert.Equal(t, tt.expectedShows, shows)
+			}
+
+			mockRepo.AssertExpectations(t)
+		})
+	}
+}
+
 func stringPtr(s string) *string {
 	return &s
+}
+
+func showTypePtr(t domain.ShowType) *domain.ShowType {
+	return &t
 }

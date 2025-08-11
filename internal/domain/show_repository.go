@@ -13,7 +13,10 @@ type ShowRepository interface {
 	GetByID(ctx context.Context, id int64) (*Show, error)
 
 	// List shows with optional filters + pagination
-	List(ctx context.Context, filter ShowFilter, page Page) ([]Show, error)
+	List(ctx context.Context, page Page) ([]Show, error)
+
+	// Search shows with optional filters + pagination
+	SearchWithFilters(ctx context.Context, filter ShowFilter, page Page) ([]Show, error)
 
 	// Delete a show by ID
 	Delete(ctx context.Context, id int64) error

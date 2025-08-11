@@ -94,8 +94,8 @@ func (q *Queries) GetShowByID(ctx context.Context, id int64) (Show, error) {
 const listShows = `-- name: ListShows :many
 SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
 ORDER BY created_at DESC
-LIMIT $1
-OFFSET $2
+limit $1
+offset $2
 `
 
 type ListShowsParams struct {
@@ -139,22 +139,35 @@ func (q *Queries) ListShows(ctx context.Context, arg ListShowsParams) ([]Show, e
 	return items, nil
 }
 
-const listShowsByCategory = `-- name: ListShowsByCategory :many
+const searchWithFilters = `-- name: SearchWithFilters :many
 SELECT id, type, title, description, category, language, duration, publish_date, media_url, source, created_at, updated_at FROM shows
-WHERE category = $1
+WHERE ($1::show_type IS NULL OR type = $1::show_type)
+  AND ($2::text IS NULL OR category = $2)
+  AND ($3::text IS NULL OR (title ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%'))
+  AND ($4::text IS NULL OR language = $4)
 ORDER BY created_at DESC
-LIMIT $2
-OFFSET $3
+limit $5
+offset $6
 `
 
-type ListShowsByCategoryParams struct {
-	Category sql.NullString
-	Limit    int32
-	Offset   int32
+type SearchWithFiltersParams struct {
+	Column1 ShowType
+	Column2 string
+	Column3 string
+	Column4 string
+	Limit   int32
+	Offset  int32
 }
 
-func (q *Queries) ListShowsByCategory(ctx context.Context, arg ListShowsByCategoryParams) ([]Show, error) {
-	rows, err := q.db.QueryContext(ctx, listShowsByCategory, arg.Category, arg.Limit, arg.Offset)
+func (q *Queries) SearchWithFilters(ctx context.Context, arg SearchWithFiltersParams) ([]Show, error) {
+	rows, err := q.db.QueryContext(ctx, searchWithFilters,
+		arg.Column1,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Limit,
+		arg.Offset,
+	)
 	if err != nil {
 		return nil, err
 	}
